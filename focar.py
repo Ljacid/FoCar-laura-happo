@@ -32,62 +32,51 @@ e2.freq(1000)
 led = Pin("LED", Pin.OUT)
 
 # Määritä focarissa tarvittavat funktiot
-def kaannyVasen(suuntaO, suuntaV, nopeus, aika):
-    # Eteenpäin
+def kaannyVasen(suuntaO, suuntaV, nopeus):
+    # Suunta
     m1.value(suuntaO)
     m2.value(suuntaV)
     # Liike
     e1.duty_u16(nopeus)
     e2.duty_u16(nopeus)
-    sleep(aika)
 
-def kaannyOikea(suuntaO, suuntaV, nopeus, aika):
-    # Eteenpäin
+def kaannyOikea(suuntaO, suuntaV, nopeus):
+    # Suunta
     m1.value(suuntaO)
     m2.value(suuntaV)
     # Liike
     e1.duty_u16(nopeus)
     e2.duty_u16(nopeus)
-    sleep(aika)
 
-def eteenpain(suuntaO, suuntaV, nopeus, aika):
-    # Eteenpäin
+def eteenpain(suuntaO, suuntaV, nopeus):
+    # Suunta
     m1.value(suuntaO)
     m2.value(suuntaV)
     # Liike
     e1.duty_u16(nopeus)
     e2.duty_u16(nopeus)
-    sleep(aika)
 
-def taaksepain(suuntaO, suuntaV, nopeus, aika):
-    # Pakita
+def taaksepain(suuntaO, suuntaV, nopeus):
+    # Suunta
     m1.value(suuntaO)
     m2.value(suuntaV)
     # Liike
     e1.duty_u16(nopeus)
     e2.duty_u16(nopeus)
-    sleep(aika)
 
-def kaannyPaikalla(suuntaO, suuntaV, nopeus, aika):
+def kaannyPaikalla(suuntaO, suuntaV, nopeus):
     # Käännös
     m1.value(suuntaO)
     m2.value(suuntaV)
     # Liike
     e1.duty_u16(nopeus)
     e2.duty_u16(nopeus)
-    sleep(aika)
 
-def stop(nopeus, aika):
-    sleep(aika)
-    e1.duty_u16(nopeus)
-    e2.duty_u16(nopeus)
-    # Odota yksi sekunti moottoreiden pysähtymistä
-    sleep(1)
+def stop():
+    e1.duty_u16(0)
+    e2.duty_u16(0)
 
-def vilkutaLed(paalla, pois):
+def ledPaalle(aika):
     # Vilkutetaan lediä halutusti
-    while True:
         led.on()
-        sleep(paalla)
-        led.off()
-        sleep(pois)
+        sleep()
