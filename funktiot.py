@@ -90,7 +90,7 @@ def lahetaAjoTiedot(conn, ip):
             <p><a href="/taaksepain/on"><button>taaksepain/on</button></a></p>
             <p><a href="/vasen/on"><button>vasen</button></a></p>
             <p><a href="/oikea/on"><button>oikea</button></a></p>
-            <p><a href="/kaanny_ympari/on"><button>kaanny_ympari/on</button></a></p>
+            <p><a href="/mittaa_ja_laheta/on"><button>mittaa_ja_laheta/on</button></a></p>
         </body>
     </html>
     """
@@ -104,7 +104,6 @@ def otaVastaanPyyntoja(server):
     request = conn.recv(1024).decode()
     print("Yhteys muodostettu osoitteesta: ", addr)
 
-    return conn, request
 
 #def lisaaPainikkeet():
     return """
@@ -124,3 +123,25 @@ def LEDjaMittaa(request, led, anturi):
     kosteus = anturi.humidity()
 
     return lampotila, kosteus
+
+def mittaa():
+    client.connect()
+
+    anturi.measure()
+    lampotila = anturi.temperature()
+    kosteus = anturi.humidity()
+
+    client.publish(
+        b"HAMK/Fo/amk1021056/lampotila",
+        ("Lämpötila: " + str(lampotila)).encode()
+    )
+
+    client.publish(
+        b"HAMK/Fo/amk1021056/kosteus",
+        ("Kosteus: " + str(kosteus)).encode()       
+    )
+
+    # Katkaise yhteys
+    client.disconnect()
+
+    time.sleep(1)
