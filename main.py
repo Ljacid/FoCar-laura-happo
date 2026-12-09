@@ -1,122 +1,125 @@
-# 20.10.2026
-# Laura Happo
-# Tehtävä 7.1
-# Kolmepistekäännös
+# Lisää tarvittavat kirjastot ja hae tiedostot
+import network
+import time
+import dht
+import machine
+import socket
 
-# 20.10.2026
-# Laura Happo
-# Tehtävä 7.1
-# FoCarin tarvittavat funktiot
+from machine import Pin
+from dht import DHT22
+from umqtt.simple import MQTTClient
+from funktiot import httpkoodi, liityWifiin, luoServeri, lahetaTiedot, lahetaAjoTiedot, mittaa, otaVastaanPyyntoja, LEDjaMittaa, mittaa
+from focar import eteenpain, taaksepain, kaannyOikea, kaannyVasen, stop
 
-# Tehojen / nopeuden määrittely - luvut alle 24000 eivät pyöritä moottoreita
-# 25% = 16383
-# 50% = 32767
-# 75% = 49150
-# 100% = 65535
-
-# Suuntien määritys
-# 0 taaksepäin
-# 1 eteenpäin
-
-# Kirjastojen lisäys ja määritykset
-from machine import Pin, PWM
-from time import sleep
-
-# Moottori A (oikea)  
-e1 = PWM(Pin(28))
-m1 = Pin(27, Pin.OUT)
-# Moottori B (vasen)
-e2 = PWM(Pin(26))
-m2 = Pin(22, Pin.OUT)
-
-# Aseta PWM-taajuus 1000 Hz
-e1.freq(1000)
-e2.freq(1000)
-
-# Luodaan led olio
+# Ledin määritys
 led = Pin("LED", Pin.OUT)
 
-# Määritä focarissa tarvittavat funktiot
-def kaannyVasen(suuntaO, suuntaV, nopeus, aika):
-    # Eteenpäin
-    m1.value(suuntaO)
-    m2.value(suuntaV)
-    # Liike
-    e1.duty_u16(nopeus)
-    e2.duty_u16(nopeus)
-    sleep(aika)
+# Anturin määritys
+anturi = dht.DHT22(Pin(21))
+# Alkuarvojen määritys    
+vanha_lampo = None
+vanha_kosteus = None
 
-def kaannyOikea(suuntaO, suuntaV, nopeus, aika):
-    # Eteenpäin
-    m1.value(suuntaO)
-    m2.value(suuntaV)
-    # Liike
-    e1.duty_u16(nopeus)
-    e2.duty_u16(nopeus)
-    sleep(aika)
+# Liity Wifiin ja ilmoita yhteyden olevan ok
+SSID = "raimos26"
+PASSWORD = "22061996"
 
-def eteenpain(suuntaO, suuntaV, nopeus, aika):
-    # Eteenpäin
-    m1.value(suuntaO)
-    m2.value(suuntaV)
-    # Liike
-    e1.duty_u16(nopeus)
-    e2.duty_u16(nopeus)
-    sleep(aika)
+#Yhdistä Wi-Fi-verkkoon
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect(SSID, PASSWORD)
 
-def taaksepain(suuntaO, suuntaV, nopeus, aika):
-    # Pakita
-    m1.value(suuntaO)
-    m2.value(suuntaV)
-    # Liike
-    e1.duty_u16(nopeus)
-    e2.duty_u16(nopeus)
-    sleep(aika)
+#Näytä yhdistämisen tila ja odota, että yhteys muodostuu
+print("Yhdistetään Wi-Fi-verkkoon...")
+while not wlan.isconnected():
+    time.sleep(1)
 
-def kaannyPaikalla(suuntaO, suuntaV, nopeus, aika):
-    # Käännös
-    m1.value(suuntaO)
-    m2.value(suuntaV)
-    # Liike
-    e1.duty_u16(nopeus)
-    e2.duty_u16(nopeus)
-    sleep(aika)
+#Kun yhteys on muodostettu, näytä IP-osoite
+ip = wlan.ifconfig()[0]
+print("Wi-Fi-yhteys muodostettu. IP-osoite:", ip)
 
-def stop(nopeus, aika):
-    sleep(aika)
-    e1.duty_u16(nopeus)
-    e2.duty_u16(nopeus)
-    # Odota yksi sekunti moottoreiden pysähtymistä
-    sleep(1)
+client = MQTTClient(
+    b"picow",
+    "iot.research.hamk.fi",
+    keepalive=60
+)
 
-def vilkutaLed(paalla, pois):
-    # Vilkutetaan lediä halutusti
-    while True:
-        led.on()
-        sleep(paalla)
-        led.off()
-        sleep(pois)
+# Määritellään muuttuja
+sensor = dht.DHT22(machine.Pin(21))
 
-# Kolmepistekäännös
-# Odota hetki ennen ajoa
-sleep(10)
+# Luo serveri sekä HTML-sivu
+addr = socket.getaddrinfo("0.0.0.0", 80)[0][-1]
+server = socket.socket()
+server.bind(addr)
+server.listen(1)
+print("Serveri luotu.")
 
-# Aja eteenpäin metri
-eteenpain(1, 1, 32767, 4)
-stop(0, 1)
 
-# Käänny oikealle
-kaannyOikea(0, 1, 32767, 3)
-stop(0, 1)
 
-# Peruuta
-taaksepain(0, 0, 32767, 4)
-stop(0, 1)
+# Luo silmukka, joka lähettää tiedot MQTT:lle lämpötilan ja kosteuden muutosten tarkistamiseksi
+while True:
+    conn, addr = server.accept()
+    request = conn.recv(1024).decode()
+    print("Yhteys muodostettu osoitteesta: ", addr)
 
-# Käänny oikealle
-kaannyOikea(0, 1, 32767, 3)
-stop(0, 1)
+    if "GET /eteenpain/on" in request:
+        eteenpain(1, 1, 32767)
 
-# Aja lähtöpisteeseen
-eteenpain(1, 1, 32767, 4)
-stop(0, 1)
+    elif "GET /eteenpain/off" in request:
+        stop()
+
+    elif "GET /taaksepain/on" in request:
+        taaksepain(0, 0, 32767)
+
+    elif "GET /vasen" in request:
+        kaannyVasen(1, 0, 32767)
+
+    elif "GET /oikea" in request:
+        kaannyOikea(0, 1, 32767)
+
+    elif "GET /mittaa_ja_laheta" in request:
+        anturi.measure()
+        lampotila = anturi.temperature()
+        kosteus = anturi.humidity()
+
+        client.connect()
+        client.publish(
+            b"HAMK/Fo/amk1021056/lampotila",
+            str(lampotila)
+            )
+        
+        client.publish(
+            b"HAMK/Fo/amk1021056/kosteus",
+            str(kosteus)       
+            )
+        
+        # Katkaise yhteys
+        client.disconnect()
+        
+        time.sleep(1)
+    
+    else:
+        print("Tee jotakin muuta tai lopeta.")
+
+    html = """
+        <html>
+            <body>
+                <h1>Pico W</h1>
+                <p>IP address: """ + ip + """</p>
+                <p><a href="/eteenpain/on"><button>eteenpain</button></a></p>
+                <p><a href="/eteenpain/off"><button>pysahdy</button></a></p>
+                <p><a href="/taaksepain/on"><button>taaksepain/on</button></a></p>
+                <p><a href="/vasen/on"><button>vasen</button></a></p>
+                <p><a href="/oikea/on"><button>oikea</button></a></p>
+                <p><a href="/mittaa_ja_laheta/on"><button>mittaa_ja_laheta/on</button></a></p>
+            </body>
+        </html>
+        """
+    conn.send("HTTP/1.1 200 OK\r\n")
+    conn.send("Content-Type: text/html\r\n\r\n")
+    conn.send(html)
+    conn.close()
+        
+
+# Katkaise yhteys
+client.disconnect()
